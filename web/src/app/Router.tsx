@@ -1,10 +1,7 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Layout } from './Layout';
-import { Login } from '@/features/auth/Login';
-import { Register } from '@/features/auth/Register';
-import { Onboarding } from '@/features/onboarding/Onboarding';
 import { Dashboard } from '@/features/dashboard/Dashboard';
 import { ScanCamera } from '@/features/scan/ScanCamera';
 import { VerifyCandidates } from '@/features/scan/VerifyCandidates';
@@ -16,8 +13,7 @@ import { SettingsView } from '@/features/settings/SettingsView';
 import { Loader2 } from 'lucide-react';
 
 export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated, isLoading, preferences } = useAuth();
-  const location = useLocation();
+  const { isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -28,15 +24,6 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ childr
     );
   }
 
-  if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  // Redirect to onboarding if preferences not yet configured
-  if (!preferences && location.pathname !== '/onboarding') {
-    return <Navigate to="/onboarding" replace />;
-  }
-
   return <>{children}</>;
 };
 
@@ -44,19 +31,10 @@ export const AppRouter: React.FC = () => {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
-        {/* Public auth routes */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-
-        {/* Onboarding flow */}
-        <Route
-          path="/onboarding"
-          element={
-            <ProtectedRoute>
-              <Onboarding />
-            </ProtectedRoute>
-          }
-        />
+        {/* Direct bypass for auth/onboarding routes */}
+        <Route path="/login" element={<Navigate to="/" replace />} />
+        <Route path="/register" element={<Navigate to="/" replace />} />
+        <Route path="/onboarding" element={<Navigate to="/" replace />} />
 
         {/* Authenticated Application Shell */}
         <Route

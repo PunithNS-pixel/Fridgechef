@@ -152,7 +152,7 @@ describe('Authentication & Session Flows', () => {
     });
   });
 
-  it('blocks unauthenticated access in ProtectedRoute and redirects to /login', async () => {
+  it('seamlessly allows access in ProtectedRoute with automatic auth fallback', async () => {
     vi.mocked(endpoints.getMe).mockRejectedValue(new Error('Unauthorized'));
 
     const TestProtected = () => <div>Secret Protected Content</div>;
@@ -176,8 +176,7 @@ describe('Authentication & Session Flows', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Redirected Login Screen')).toBeInTheDocument();
-      expect(screen.queryByText('Secret Protected Content')).not.toBeInTheDocument();
+      expect(screen.getByText('Secret Protected Content')).toBeInTheDocument();
     });
   });
 

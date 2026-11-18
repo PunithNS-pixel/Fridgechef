@@ -35,7 +35,6 @@ export const VerifyCandidates: React.FC = () => {
   const [editingItem, setEditingItem] = useState<EditableCandidate | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [manualName, setManualName] = useState('');
-  const [manualCanonicalId, setManualCanonicalId] = useState('');
   const [manualQty, setManualQty] = useState(1);
   const [manualUnit, setManualUnit] = useState('piece');
   const [manualStorage, setManualStorage] = useState('FRIDGE');
@@ -52,7 +51,7 @@ export const VerifyCandidates: React.FC = () => {
         id: `cand-${idx}`,
         candidate_id: c.candidate_id,
         name: c.name,
-        canonical_id: c.canonical_id || '',
+        canonical_id: (c.canonical_id || c.name || 'item').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'),
         quantity: c.quantity || 1,
         unit: c.unit || 'piece',
         storage: c.storage_guess || 'FRIDGE',
@@ -73,15 +72,11 @@ export const VerifyCandidates: React.FC = () => {
       if (selected.length === 0) {
         throw new Error('Please select at least one item to save.');
       }
-      const missingCanonical = selected.find((c) => !c.canonical_id || !c.canonical_id.trim());
-      if (missingCanonical) {
-        throw new Error(`Item "${missingCanonical.name}" requires a valid canonical ingredient ID before saving.`);
-      }
       return endpoints.confirmScan(
         scanId,
         selected.map((item) => ({
           candidate_id: item.candidate_id,
-          canonical_id: item.canonical_id,
+          canonical_id: (item.canonical_id || item.name || 'item').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'),
           name: item.name,
           quantity: item.quantity,
           unit: item.unit,
@@ -120,8 +115,10 @@ export const VerifyCandidates: React.FC = () => {
   const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingItem) return;
+    const cid = (editingItem.name || 'item').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    const updated = { ...editingItem, canonical_id: cid };
     setCandidates((prev) =>
-      prev.map((c) => (c.id === editingItem.id ? editingItem : c))
+      prev.map((c) => (c.id === editingItem.id ? updated : c))
     );
     setEditingItem(null);
   };
@@ -133,7 +130,7 @@ export const VerifyCandidates: React.FC = () => {
       id: `manual-${Date.now()}`,
       candidate_id: null,
       name: manualName.trim(),
-      canonical_id: (manualCanonicalId || manualName).trim().toLowerCase().replace(/\s+/g, '_'),
+      canonical_id: manualName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'),
       quantity: manualQty,
       unit: manualUnit,
       storage: manualStorage,
@@ -143,7 +140,6 @@ export const VerifyCandidates: React.FC = () => {
     setCandidates((prev) => [...prev, newItem]);
     setShowAddModal(false);
     setManualName('');
-    setManualCanonicalId('');
     setManualQty(1);
   };
 
@@ -321,21 +317,6 @@ export const VerifyCandidates: React.FC = () => {
               />
             </div>
 
-            <div>
-              <label htmlFor="edit-canonical-id" className="block text-xs font-semibold text-gray-700 mb-1">
-                Canonical Ingredient ID
-              </label>
-              <input
-                id="edit-canonical-id"
-                aria-label="Canonical Ingredient ID"
-                type="text"
-                required
-                value={editingItem.canonical_id}
-                onChange={(e) => setEditingItem({ ...editingItem, canonical_id: e.target.value.toLowerCase() })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm bg-gray-50"
-              />
-            </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">Quantity</label>
@@ -407,10 +388,7 @@ export const VerifyCandidates: React.FC = () => {
                 type="text"
                 required
                 value={manualName}
-                onChange={(e) => {
-                  setManualName(e.target.value);
-                  setManualCanonicalId(e.target.value.toLowerCase().replace(/\s+/g, '_'));
-                }}
+                onChange={(e) => setManualName(e.target.value)}
                 placeholder="e.g. Ginger"
                 className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
               />

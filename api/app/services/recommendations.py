@@ -25,6 +25,7 @@ from app.schemas.recommendations import (
 )
 from app.services.freshness import FreshnessResult, FreshnessStatus, get_freshness_for_item
 from app.services.scoring import (
+    DIET_HIERARCHY,
     InventoryItemSummary,
     rank_recipes,
 )
@@ -330,6 +331,27 @@ async def get_recommendations(
                 reason=sc.reason,
             )
         )
+
+    # If no recipes reached the threshold (e.g. empty fridge), show curated recipes matching diet so page is never blank
+    if not items and recipes:
+        diet_allowed = DIET_HIERARCHY.get(pref.diet.upper(), {pref.diet.upper()})
+        fallback_recipes = [r for r in recipes if r.diet.upper() in diet_allowed] or recipes
+        for r in fallback_recipes[:limit]:
+            items.append(
+                RecommendationItem(
+                    recipe_id=r.id,
+                    title=r.title,
+                    cuisine=r.cuisine,
+                    cooking_time_minutes=r.cooking_time_minutes,
+                    servings=target_servings,
+                    match_percent=0,
+                    source=r.source,
+                    uses_expiring=[],
+                    missing=[],
+                    missing_cost_inr=0.0,
+                    reason=f"Popular {r.cuisine} recipe! Add fridge items to calculate matching ingredients.",
+                )
+            )
 
     response = RecommendationResponse(
         degraded=degraded,

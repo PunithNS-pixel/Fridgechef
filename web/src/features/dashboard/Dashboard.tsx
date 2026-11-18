@@ -251,7 +251,7 @@ export const Dashboard: React.FC = () => {
                       <StatusBadge
                         key={i}
                         status={u.status}
-                        label={`Uses ${u.canonical_id.replace('_', ' ')}`}
+                        label={`Uses ${u.canonical_id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}`}
                         size="sm"
                       />
                     ))}

@@ -157,7 +157,7 @@ export const RecommendationsList: React.FC = () => {
                     <StatusBadge
                       key={i}
                       status={u.status}
-                      label={`Uses ${u.canonical_id.replace('_', ' ')} (${u.days_left === 0 ? 'today' : `${u.days_left}d`})`}
+                      label={`Uses ${u.canonical_id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())} (${u.days_left === 0 ? 'today' : `${u.days_left}d`})`}
                       size="sm"
                     />
                   ))}

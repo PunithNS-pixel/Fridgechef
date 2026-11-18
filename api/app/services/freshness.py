@@ -144,14 +144,9 @@ def get_freshness_for_item(
             _SHELF_LIFE_CACHE[cache_key] = None
 
     if shelf_days is None or shelf_days <= 0:
-        raise AppError(
-            code="STORAGE_NOT_APPLICABLE",
-            message=(
-                f"Storage location '{storage_upper}' is not applicable for ingredient '{ingredient_id}'. "
-                "Please select an applicable storage location."
-            ),
-            status_code=422,
-        )
+        fallback_days = {"FRIDGE": 7, "FREEZER": 30, "PANTRY": 5, "COUNTER": 3}.get(storage_upper, 7)
+        shelf_days = fallback_days
+        opened_days = fallback_days
 
     return calculate_freshness(
         canonical_id=ingredient_id,

@@ -9,6 +9,7 @@ from app.db.models.analytics import RecommendationCache
 from app.db.models.auth import User
 from app.db.models.catalogue import Ingredient
 from app.db.models.inventory import InventoryItem, WasteLog
+from app.services.catalogue_helper import ensure_ingredient
 from app.schemas.inventory import (
     InventoryItemCreate,
     InventoryItemResponse,
@@ -57,18 +58,8 @@ def create_inventory_item(
     data: InventoryItemCreate,
 ) -> InventoryItemResponse:
     """Create a new inventory item with canonical ingredient verification and freshness calculation."""
-    # 1. Verify canonical ingredient existence in catalogue
-    ingredient = (
-        db.query(Ingredient)
-        .filter(Ingredient.id == data.canonical_id)
-        .first()
-    )
-    if not ingredient:
-        raise AppError(
-            code="INGREDIENT_NOT_FOUND",
-            message=f"Canonical ingredient '{data.canonical_id}' not found.",
-            status_code=404,
-        )
+    # 1. Verify canonical ingredient existence in catalogue (or auto-provision)
+    ingredient = ensure_ingredient(db, data.canonical_id, unit=data.unit)
 
     # 2. Date validation
     added_on = data.added_on or date.today()

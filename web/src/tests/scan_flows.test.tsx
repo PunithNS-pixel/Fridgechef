@@ -90,9 +90,9 @@ describe('Scan, Verification & Candidate Correction Flows', () => {
       expect(screen.getByText('Edit Green Veggie')).toBeInTheDocument();
     });
 
-    // Change canonical id to capsicum
-    const canonicalInput = screen.getByLabelText(/canonical ingredient id/i);
-    fireEvent.change(canonicalInput, { target: { value: 'capsicum' } });
+    // Change item name to Capsicum
+    const nameInput = screen.getByDisplayValue('Green Veggie');
+    fireEvent.change(nameInput, { target: { value: 'Capsicum' } });
 
     fireEvent.click(screen.getByRole('button', { name: /done/i }));
 
@@ -102,7 +102,7 @@ describe('Scan, Verification & Candidate Correction Flows', () => {
     });
   });
 
-  it('validates canonical ID before submitting scan confirmation', async () => {
+  it('automatically derives ID and submits scan confirmation', async () => {
     vi.mocked(endpoints.getScan).mockResolvedValueOnce({
       scan_id: 'scan-unmapped',
       status: 'PENDING_VERIFY',
@@ -138,14 +138,19 @@ describe('Scan, Verification & Candidate Correction Flows', () => {
       expect(screen.getByText('Mystery Herb')).toBeInTheDocument();
     });
 
-    // Attempt to confirm without canonical ID
+    // Confirm scan without requiring manual canonical ID input
     fireEvent.click(screen.getByRole('button', { name: /save \(1\) to fridge/i }));
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/requires a valid canonical ingredient id/i)
-      ).toBeInTheDocument();
-      expect(endpoints.confirmScan).not.toHaveBeenCalled();
+      expect(endpoints.confirmScan).toHaveBeenCalledWith(
+        'scan-unmapped',
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: 'Mystery Herb',
+            canonical_id: 'mystery_herb',
+          }),
+        ])
+      );
     });
   });
 
