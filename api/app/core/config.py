@@ -66,6 +66,8 @@ class Settings(BaseSettings):
         val = v.strip()
         if "REPLACE_WITH" in val or "staging_secure_password_replace" in val:
             raise ValueError("DATABASE_URL cannot contain placeholder passwords or replacement templates.")
+        if val.startswith("postgresql://"):
+            val = val.replace("postgresql://", "postgresql+psycopg://", 1)
         return val
 
     @field_validator("JWT_SECRET")
