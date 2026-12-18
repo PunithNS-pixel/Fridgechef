@@ -20,7 +20,7 @@ vi.mock('@/api/endpoints', () => ({
 
 describe('Authentication & Session Flows', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   it('handles login success and session establishment', async () => {
@@ -152,7 +152,7 @@ describe('Authentication & Session Flows', () => {
     });
   });
 
-  it('seamlessly allows access in ProtectedRoute with automatic auth fallback', async () => {
+  it('redirects unauthenticated users without automatic demo login', async () => {
     vi.mocked(endpoints.getMe).mockRejectedValue(new Error('Unauthorized'));
 
     const TestProtected = () => <div>Secret Protected Content</div>;
@@ -176,7 +176,10 @@ describe('Authentication & Session Flows', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Secret Protected Content')).toBeInTheDocument();
+      expect(screen.getByText('Redirected Login Screen')).toBeInTheDocument();
+      expect(screen.queryByText('Secret Protected Content')).not.toBeInTheDocument();
+      expect(endpoints.login).not.toHaveBeenCalled();
+      expect(endpoints.register).not.toHaveBeenCalled();
     });
   });
 

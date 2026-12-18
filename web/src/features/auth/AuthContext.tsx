@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { endpoints } from '@/api/endpoints';
 import { tokenStorage, subscribeAuthChange } from '@/api/client';
 import { queryClient } from '@/lib/queryClient';
@@ -23,88 +23,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [preferences, setPreferences] = useState<UserPreferences | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchProfile = async () => {
-    try {
-      let data;
-      try {
-        data = await endpoints.getMe();
-      } catch {
-        // Automatically authenticate demo user seamlessly
-        try {
-          const res = await endpoints.login({
-            email: 'demo@fridgechef.com',
-            password: 'Password123!',
-          });
-          tokenStorage.setAccessToken(res.access_token);
-          data = await endpoints.getMe();
-        } catch {
-          try {
-            const regRes = await endpoints.register({
-              email: 'demo@fridgechef.com',
-              password: 'Password123!',
-              display_name: 'Demo Chef',
-            });
-            tokenStorage.setAccessToken(regRes.access_token);
-            data = await endpoints.getMe();
-          } catch {
-            // ignore
-          }
-        }
-      }
+  // Ignore stale profile responses after login, registration or logout.
+  const sessionVersion = useRef(0);
 
-      if (data) {
-        setUser({
-          id: data.id,
-          email: data.email,
-          display_name: data.display_name,
-          created_at: data.created_at,
-        });
-        setPreferences(
-          data.preferences || {
-            diet: 'VEGETARIAN',
-            household_size: 2,
-            spice_level: 'MEDIUM',
-            cuisines: ['North Indian', 'South Indian'],
-            max_cooking_time: 45,
-            allergies: [],
-            avoided_ingredients: [],
-          }
-        );
-      } else {
-        setUser({
-          id: '00000000-0000-0000-0000-000000000001',
-          email: 'demo@fridgechef.com',
-          display_name: 'Demo Chef',
-          created_at: new Date().toISOString(),
-        });
-        setPreferences({
-          diet: 'VEGETARIAN',
-          household_size: 2,
-          spice_level: 'MEDIUM',
-          cuisines: ['North Indian', 'South Indian'],
-          max_cooking_time: 45,
-          allergies: [],
-          avoided_ingredients: [],
-        });
-      }
-    } catch {
+  const fetchProfile = async () => {
+    const version = sessionVersion.current;
+    try {
+      const data = await endpoints.getMe();
+      if (version !== sessionVersion.current) return;
       setUser({
-        id: '00000000-0000-0000-0000-000000000001',
-        email: 'demo@fridgechef.com',
-        display_name: 'Demo Chef',
-        created_at: new Date().toISOString(),
+        id: data.id,
+        email: data.email,
+        display_name: data.display_name,
+        created_at: data.created_at,
       });
-      setPreferences({
-        diet: 'VEGETARIAN',
-        household_size: 2,
-        spice_level: 'MEDIUM',
-        cuisines: ['North Indian', 'South Indian'],
-        max_cooking_time: 45,
-        allergies: [],
-        avoided_ingredients: [],
-      });
+      setPreferences(data.preferences || null);
+    } catch {
+      if (version !== sessionVersion.current) return;
+      tokenStorage.clear();
+      setUser(null);
+      setPreferences(null);
     } finally {
-      setIsLoading(false);
+      if (version === sessionVersion.current) setIsLoading(false);
     }
   };
 
@@ -126,25 +66,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, password: string) => {
+    const version = ++sessionVersion.current;
+    setIsLoading(false);
     const res = await endpoints.login({ email, password });
+    if (version !== sessionVersion.current) return;
     tokenStorage.setAccessToken(res.access_token);
     setUser(res.user);
     // Fetch profile and preferences
     try {
       const profile = await endpoints.getMe();
-      setPreferences(profile.preferences || null);
+      if (version === sessionVersion.current) setPreferences(profile.preferences || null);
     } catch {
       // ignore
     }
   };
 
   const register = async (email: string, password: string, displayName: string) => {
+    const version = ++sessionVersion.current;
+    setIsLoading(false);
     const res = await endpoints.register({ email, password, display_name: displayName });
+    if (version !== sessionVersion.current) return;
     tokenStorage.setAccessToken(res.access_token);
     setUser(res.user);
   };
 
   const logout = async () => {
+    ++sessionVersion.current;
     try {
       await endpoints.logout();
     } catch {
@@ -153,6 +100,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tokenStorage.clear();
       setUser(null);
       setPreferences(null);
+      setIsLoading(false);
       queryClient.clear();
     }
   };
