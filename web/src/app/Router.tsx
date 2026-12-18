@@ -10,10 +10,13 @@ import { RecommendationsList } from '@/features/recommendations/RecommendationsL
 import { MealPlanView } from '@/features/meal-plan/MealPlanView';
 import { ShoppingListView } from '@/features/shopping/ShoppingListView';
 import { SettingsView } from '@/features/settings/SettingsView';
+import { Login } from '@/features/auth/Login';
+import { Register } from '@/features/auth/Register';
+import { Onboarding } from '@/features/onboarding/Onboarding';
 import { Loader2 } from 'lucide-react';
 
 export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isLoading } = useAuth();
+  const { isLoading, isAuthenticated } = useAuth();
 
   if (isLoading) {
     return (
@@ -24,6 +27,8 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ childr
     );
   }
 
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+
   return <>{children}</>;
 };
 
@@ -31,10 +36,10 @@ export const AppRouter: React.FC = () => {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
-        {/* Direct bypass for auth/onboarding routes */}
-        <Route path="/login" element={<Navigate to="/" replace />} />
-        <Route path="/register" element={<Navigate to="/" replace />} />
-        <Route path="/onboarding" element={<Navigate to="/" replace />} />
+        {/* Public authentication and protected onboarding */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
 
         {/* Authenticated Application Shell */}
         <Route
