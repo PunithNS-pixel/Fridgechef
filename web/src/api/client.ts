@@ -22,6 +22,8 @@ export class ApiClientError extends Error {
 // In-memory token storage per PRD Section 12.5 & AGENTS.md
 let memoryAccessToken: string | null = null;
 let isRefreshing = false;
+let authEpoch = 0;
+let refreshAllowed = true;
 let failedQueue: Array<{
   resolve: (token: string) => void;
   reject: (error: unknown) => void;
@@ -42,9 +44,12 @@ export const tokenStorage = {
   getAccessToken: (): string | null => memoryAccessToken,
   setAccessToken: (token: string | null): void => {
     memoryAccessToken = token;
+    if (token) refreshAllowed = true;
   },
   clear: (): void => {
     memoryAccessToken = null;
+    authEpoch++;
+    refreshAllowed = false;
     sessionStorage.removeItem('fc_session_flag');
   },
 };
@@ -70,6 +75,7 @@ function getCsrfToken(): string | null {
 }
 
 async function refreshToken(): Promise<string> {
+  const epoch = authEpoch;
   try {
     const csrf = getCsrfToken();
     const headers: Record<string, string> = {
@@ -92,11 +98,16 @@ async function refreshToken(): Promise<string> {
 
     const data = await res.json();
     const newToken = data.access_token;
+    if (epoch !== authEpoch || !refreshAllowed || typeof newToken !== 'string' || !newToken) {
+      throw new Error('Session ended');
+    }
     tokenStorage.setAccessToken(newToken);
     return newToken;
   } catch (err) {
-    tokenStorage.clear();
-    notifyAuthChange(false);
+    if (epoch === authEpoch) {
+      tokenStorage.clear();
+      notifyAuthChange(false);
+    }
     throw err;
   }
 }
@@ -108,6 +119,7 @@ interface RequestOptions extends RequestInit {
 
 export async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   const { schema, isRetry = false, ...fetchOptions } = options;
+  const epoch = authEpoch;
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE}${endpoint}`;
 
   const headers = new Headers(fetchOptions.headers || {});
@@ -143,7 +155,7 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
   }
 
   // Handle 401 Unauthorized with token refresh (PRD Section 12.5)
-  if (response.status === 401 && !isRetry && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/register')) {
+  if (response.status === 401 && !isRetry && refreshAllowed && epoch === authEpoch && !['/auth/login', '/auth/register', '/auth/logout', '/auth/refresh'].some((path) => endpoint.includes(path))) {
     if (isRefreshing) {
       return new Promise<string>((resolve, reject) => {
         failedQueue.push({ resolve, reject });
