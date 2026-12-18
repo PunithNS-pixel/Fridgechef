@@ -15,17 +15,23 @@ import { Register } from '@/features/auth/Register';
 import { Onboarding } from '@/features/onboarding/Onboarding';
 import { Loader2 } from 'lucide-react';
 
+const AuthLoading: React.FC = () => (
+  <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 gap-3">
+    <Loader2 className="w-10 h-10 text-brand-600 animate-spin" />
+    <p className="text-sm font-semibold text-gray-600">Loading FridgeChef…</p>
+  </div>
+);
+
+const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isLoading, isAuthenticated } = useAuth();
+  if (isLoading) return <AuthLoading />;
+  return isAuthenticated ? <Navigate to="/" replace /> : <>{children}</>;
+};
+
 export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isLoading, isAuthenticated } = useAuth();
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 gap-3">
-        <Loader2 className="w-10 h-10 text-brand-600 animate-spin" />
-        <p className="text-sm font-semibold text-gray-600">Loading FridgeChef…</p>
-      </div>
-    );
-  }
+  if (isLoading) return <AuthLoading />;
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
@@ -37,8 +43,8 @@ export const AppRouter: React.FC = () => {
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
         {/* Public authentication and protected onboarding */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+        <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
         <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
 
         {/* Authenticated Application Shell */}
